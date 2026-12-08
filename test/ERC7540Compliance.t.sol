@@ -5,6 +5,9 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 
 import {DeployHelper} from "../script/utils/DeployHelper.sol";
+
+// Existing accounting tests assume a 1:1 share price on an empty vault. Offset behaviour is in InflationAttack.t.sol.
+uint8 constant TEST_DECIMALS_OFFSET = 0;
 import {SmartAccountWrapper} from "../src/SmartAccountWrapper.sol";
 import {SemiAsyncRedeemVault} from "../src/SemiAsyncRedeemVault.sol";
 import {ISemiAsyncRedeemVault} from "../src/ISemiAsyncRedeemVault.sol";
@@ -24,7 +27,7 @@ contract ERC7540ComplianceTest is Test {
         asset = new ERC20Mock();
         address beacon = DeployHelper.deployBeacon(address(impl), address(this));
         vault = DeployHelper.deploySmartAccountWrapper(
-            beacon, address(this), smartAccount, address(asset), "ERC7540Vault", "E7540"
+            beacon, address(this), smartAccount, address(asset), "ERC7540Vault", "E7540", TEST_DECIMALS_OFFSET
         );
         asset.mint(user, MAX_AMOUNT);
         asset.mint(user2, MAX_AMOUNT);
@@ -377,7 +380,6 @@ contract ERC7540ComplianceTest is Test {
         SemiAsyncRedeemVault.WithdrawRequest memory request = vault.withdrawRequests(withdrawKey);
         assertEq(request.requestedAssets, vault.convertToAssets(shares), "assets should match");
     }
-
 
     /*//////////////////////////////////////////////////////////////
                         CLAIM WITH REQUEST ID

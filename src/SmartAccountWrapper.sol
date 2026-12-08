@@ -43,6 +43,7 @@ contract SmartAccountWrapper is
     error SA__DeallocatedAssetsExceedAllocated(uint256 remaining, uint256 allocated);
     error SA__ZeroAddress();
     error SA__NotEnoughVaultBalance(uint256 assets, uint256 vaultBalance);
+    error SA__DecimalsOffsetTooHigh(uint8 decimalsOffset);
 
     /*//////////////////////////////////////////////////////////////
                                 EVENTS
@@ -61,7 +62,13 @@ contract SmartAccountWrapper is
     struct SmartAccountWrapperStorage {
         address smartAccount;
         uint256 allocatedAssets;
+        // --- Appended (upgrade-safe). Set once in `initialize`, never changed afterwards. ---
+        // Proxies initialised before this field existed read 0, so a beacon upgrade keeps their share math unchanged.
+        uint8 decimalsOffset;
     }
+
+    /// @notice Upper bound for the ERC-4626 decimals offset (keeps `10 ** offset` and `decimals()` well within range)
+    uint8 public constant MAX_DECIMALS_OFFSET = 12;
 
     // keccak256(abi.encode(uint256(keccak256("zyfai.storage.SmartAccountWrapper")) - 1)) & ~bytes32(uint256(0xff))
     bytes32 private constant SMART_ACCOUNT_WRAPPER_STORAGE_LOCATION =
@@ -87,19 +94,39 @@ contract SmartAccountWrapper is
     /*//////////////////////////////////////////////////////////////
                             INITIALIZATION
     //////////////////////////////////////////////////////////////*/
+    /**
+     * @param decimalsOffset_ ERC-4626 virtual-share offset (SEC-1208-06). A non-zero value makes a first-depositor
+     *        donation (inflation) attack cost the attacker roughly `10 ** decimalsOffset_` times what the victim loses.
+     *        The vault's `decimals()` becomes `underlying decimals + decimalsOffset_`. It is fixed for the life of the
+     *        proxy: changing it on a vault with existing shares would reprice every share and pending request.
+     */
     function initialize(
         address owner_,
         address smartAccount_,
         address underlyingToken_,
         string memory name_,
-        string memory symbol_
+        string memory symbol_,
+        uint8 decimalsOffset_
     ) public initializer {
         if (underlyingToken_ == address(0)) revert SA__ZeroAddress();
+        if (decimalsOffset_ > MAX_DECIMALS_OFFSET) revert SA__DecimalsOffsetTooHigh(decimalsOffset_);
         __Ownable_init(owner_);
         __Pausable_init();
         __ERC20_init_unchained(name_, symbol_);
         __ERC4626_init_unchained(IERC20(underlyingToken_));
-        _getSmartAccountWrapperStorage().smartAccount = smartAccount_;
+        SmartAccountWrapperStorage storage $ = _getSmartAccountWrapperStorage();
+        $.smartAccount = smartAccount_;
+        $.decimalsOffset = decimalsOffset_;
+    }
+
+    /// @notice ERC-4626 decimals offset fixed at initialisation (0 for proxies initialised before SEC-1208-06)
+    function decimalsOffset() external view returns (uint8) {
+        return _decimalsOffset();
+    }
+
+    /// @inheritdoc ERC4626Upgradeable
+    function _decimalsOffset() internal view override returns (uint8) {
+        return _getSmartAccountWrapperStorage().decimalsOffset;
     }
 
     function allocatedAssets() public view override returns (uint256) {

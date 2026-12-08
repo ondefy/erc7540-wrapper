@@ -8,6 +8,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice Deploy implementation + beacon + wrapper in one tx using CREATE3
 contract DeployAll is Script {
+    /// @dev SEC-1208-06. For a 6-decimal asset such as USDC, shares get 12 decimals.
+    uint8 internal constant DEFAULT_DECIMALS_OFFSET = 6;
+
     function run() public {
         uint256 privateKey = vm.envUint("PRIVATE_KEY");
         address deployer = vm.addr(privateKey);
@@ -19,8 +22,14 @@ contract DeployAll is Script {
             underlyingToken: vm.envAddress("UNDERLYING_TOKEN"),
             name: vm.envString("VAULT_NAME"),
             symbol: vm.envString("VAULT_SYMBOL"),
-            salt: salt
+            salt: salt,
+            // SEC-1208-06: non-zero virtual-share offset by default for new vaults
+            decimalsOffset: uint8(vm.envOr("DECIMALS_OFFSET", uint256(DEFAULT_DECIMALS_OFFSET))),
+            // Optional dead-shares seed in underlying units (0 = skip). Deployer must hold and approve it.
+            seedAssets: vm.envOr("SEED_ASSETS", uint256(0))
         });
+        console.log("Decimals offset:", params.decimalsOffset);
+        console.log("Seed assets:", params.seedAssets);
 
         // Preview addresses before deployment
         DeployHelper.DeployResult memory predicted = DeployHelper.predictAddresses(salt, deployer);
@@ -81,7 +90,7 @@ contract Withdraw is Script {
         vm.createSelectFork("base");
         vm.startBroadcast(privateKey);
         uint256 amount = 100_000;
-        SmartAccountWrapper(wrapper).requestWithdraw(amount, owner, owner);
+        SmartAccountWrapper(wrapper).requestRedeem(amount, owner, owner);
         vm.stopBroadcast();
     }
 }

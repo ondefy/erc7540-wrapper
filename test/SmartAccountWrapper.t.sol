@@ -10,6 +10,9 @@ import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/Own
 import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 
 import {DeployHelper} from "../script/utils/DeployHelper.sol";
+
+// Existing accounting tests assume a 1:1 share price on an empty vault. Offset behaviour is in InflationAttack.t.sol.
+uint8 constant TEST_DECIMALS_OFFSET = 0;
 import {SmartAccountWrapper} from "../src/SmartAccountWrapper.sol";
 import {SemiAsyncRedeemVault} from "../src/SemiAsyncRedeemVault.sol";
 
@@ -65,7 +68,7 @@ contract SmartAccountWrapperTest is Test {
         asset = new ERC20Mock();
         address beacon = DeployHelper.deployBeacon(address(smartAccountWrapper), address(this));
         smartAccountWrapper = DeployHelper.deploySmartAccountWrapper(
-            beacon, address(this), smartAccount, address(asset), "SmartAccountWrapper", "SAW"
+            beacon, address(this), smartAccount, address(asset), "SmartAccountWrapper", "SAW", TEST_DECIMALS_OFFSET
         );
         asset.mint(user, MAX_AMOUNT);
     }
@@ -523,7 +526,7 @@ contract SmartAccountWrapperTest is Test {
         SmartAccountWrapper wrapper = new SmartAccountWrapper();
         address beacon = DeployHelper.deployBeacon(address(wrapper), address(this));
         wrapper = DeployHelper.deploySmartAccountWrapper(
-            beacon, eoaOwner, smartAccount, address(asset), "SmartAccountWrapper", "SAW"
+            beacon, eoaOwner, smartAccount, address(asset), "SmartAccountWrapper", "SAW", TEST_DECIMALS_OFFSET
         );
         return (wrapper, eoaOwner);
     }
@@ -591,10 +594,7 @@ contract SmartAccountWrapperTest is Test {
     uint256 constant OWNER3_KEY = 0x3333;
     uint256 constant NON_OWNER_KEY = 0x9999;
 
-    function _deployWithContractOwner(uint256 threshold)
-        internal
-        returns (SmartAccountWrapper, MockERC1271Wallet)
-    {
+    function _deployWithContractOwner(uint256 threshold) internal returns (SmartAccountWrapper, MockERC1271Wallet) {
         address[] memory owners = new address[](3);
         owners[0] = vm.addr(OWNER1_KEY);
         owners[1] = vm.addr(OWNER2_KEY);
@@ -605,7 +605,13 @@ contract SmartAccountWrapperTest is Test {
         SmartAccountWrapper wrapper = new SmartAccountWrapper();
         address beacon = DeployHelper.deployBeacon(address(wrapper), address(this));
         wrapper = DeployHelper.deploySmartAccountWrapper(
-            beacon, address(mockWallet), smartAccount, address(asset), "SmartAccountWrapper", "SAW"
+            beacon,
+            address(mockWallet),
+            smartAccount,
+            address(asset),
+            "SmartAccountWrapper",
+            "SAW",
+            TEST_DECIMALS_OFFSET
         );
         return (wrapper, mockWallet);
     }
