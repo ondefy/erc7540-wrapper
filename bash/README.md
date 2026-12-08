@@ -239,6 +239,9 @@ CREATE3 addresses are deterministic. If the address is taken:
 
 ## Contract Addresses (Base Mainnet)
 
+> **DO NOT UPGRADE WITHOUT STORAGE MIGRATION: ZSAWs beacon `0x94062886D060E3a80aaB17951c6E087a153e8AE8`.**
+> The ZSAWs wrapper `0xf3Cfe4f445a6d4C95e02F9A66eDCFABF9Ea5E7cd` uses the legacy `logarithm.storage.*` layout.
+
 | Contract | Address |
 |----------|---------|
 | Beacon | `0x94062886D060E3a80aaB17951c6E087a153e8AE8` |

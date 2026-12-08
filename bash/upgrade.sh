@@ -38,6 +38,22 @@ echo "Owner:   $OWNER"
 echo "=========================================="
 echo ""
 
+# !!! DO NOT UPGRADE THE ZSAWs BEACON WITHOUT STORAGE MIGRATION !!!
+ZSAWS_BEACON="0x94062886D060E3a80aaB17951c6E087a153e8AE8"
+if [ "$(echo "$BEACON_ADDRESS" | tr 'A-F' 'a-f')" = "$(echo "$ZSAWS_BEACON" | tr 'A-F' 'a-f')" ]; then
+    echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+    echo "!!  ZSAWs beacon $ZSAWS_BEACON"
+    echo "!!  DO NOT UPGRADE WITHOUT STORAGE MIGRATION"
+    echo "!!  Its proxy keeps state under logarithm.storage.*, this repo reads"
+    echo "!!  zyfai.storage.*. An upgrade would zero smartAccount,"
+    echo "!!  allocatedAssets and the withdrawal ledger."
+    echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+    if [ "${ALLOW_ZSAWS_UPGRADE_WITH_STORAGE_MIGRATION:-false}" != "true" ]; then
+        echo "Aborting. Upgrade.s.sol would revert as well."
+        exit 1
+    fi
+fi
+
 # Show what will change
 echo "This will:"
 echo "  1. Deploy new SmartAccountWrapper implementation"
